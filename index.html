@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BÉ HỌC TOÁN 1</title>
+    <style>
+        :root { --certain: #2ecc71; --possible: #f1c40f; --impossible: #e74c3c; --uncertain: #95a5a6; }
+        body { font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #f7f9fc; }
+        #game-container { background: white; padding: 30px; border-radius: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); text-align: center; width: 95%; max-width: 550px; border: 5px solid #fff; }
+        #question-text { color: #2c3e50; font-size: 22px; line-height: 1.5; min-height: 70px; }
+        #emoji-display { font-size: 80px; margin: 15px 0; min-height: 100px; }
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        button { padding: 20px 10px; border-radius: 20px; font-size: 18px; cursor: pointer; transition: 0.3s; font-weight: bold; border: 3px solid transparent; }
+        .btn-certain { background-color: #e8f8f0; color: #27ae60; border-color: #27ae60; }
+        .btn-possible { background-color: #fef9e7; color: #f39c12; border-color: #f39c12; }
+        .btn-impossible { background-color: #fdedec; color: #c0392b; border-color: #c0392b; }
+        .btn-uncertain { background-color: #f4f6f7; color: #7f8c8d; border-color: #7f8c8d; }
+        button:hover { filter: brightness(0.9); transform: scale(1.02); }
+        #feedback-container { margin-top: 25px; padding: 20px; border-radius: 20px; min-height: 120px; background-color: #fafbfc; border: 2px dashed #d1d8e0; }
+        #feedback-text { font-size: 22px; font-weight: 800; margin-bottom: 10px; }
+        #explanation-text { font-size: 16px; color: #576574; line-height: 1.6; border-top: 1px solid #eee; padding-top: 10px; }
+        .hidden { display: none; }
+        .restart-btn { grid-column: span 2; background-color: #3498db; color: white; border: none; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="quiz-screen">
+        <div style="color: #95a5a6; font-weight: bold;">CÂU HỎI <span id="current-pos">1</span>/10</div>
+        <h2 id="question-text">Đang tải...</h2>
+        <div id="emoji-display"></div>
+        <div class="options">
+            <button class="btn-certain" onclick="handleAnswer('certain')">Chắc chắn</button>
+            <button class="btn-possible" onclick="handleAnswer('possible')">Có thể</button>
+            <button class="btn-impossible" onclick="handleAnswer('impossible')">Không thể</button>
+            <button class="btn-uncertain" onclick="handleAnswer('uncertain')">Không chắc chắn</button>
+        </div>
+        <div id="feedback-container">
+            <div id="feedback-text"></div>
+            <div id="explanation-text"></div>
+        </div>
+    </div>
+
+<div id="result-screen" class="hidden">
+    <h2>🏆 KẾT QUẢ</h2>
+    <div id="score-display" style="font-size: 50px; color: #27ae60; font-weight: 800;">0/10</div>
+    <button class="restart-btn" onclick="resetGame()">CHƠI LẠI (ĐỔI ĐỀ MỚI)</button>
+</div>
+
+<audio id="sound-correct" src="correct.mp3"></audio>
+<audio id="sound-votay" src="tieng_vo_tay_tra_loi.mp3"></audio>
+<audio id="sound-wrong" src="wrong.mp3"></audio>
+<audio id="sound-hieuung" src="hieu_ung_am_thanh_bi_loai.mp3"></audio>
+
+<script>
+    // 1. KHO 20 CÂU HỎI TỔNG
+    const allQuestions = [
+        { q: "Hôm nay là Thứ Hai.<br>Ngày mai sẽ là Thứ Ba.", e: "📅", a: "certain", ex: "Thứ Ba luôn luôn đến ngay sau Thứ Hai." },
+        { q: "Trong hộp có bốn viên bi xanh.<br>Lấy ra một viên bi xanh.", e: "🔵🔵🔵🔵", a: "certain", ex: "Trong hộp toàn bi xanh nên chắc chắn lấy được bi xanh." },
+        { q: "Thả một quả bóng từ trên cao.<br>Quả bóng rơi xuống đất.", e: "⚽", a: "certain", ex: "Do trọng lực, đồ vật luôn rơi xuống đất." },
+        { q: "Số 5 lớn hơn số 3.", e: "5️⃣ > 3️⃣", a: "certain", ex: "Đây là quy luật toán học cơ bản." },
+        { q: "Mặt trời mọc ở hướng Đông.", e: "☀️", a: "certain", ex: "Đây là hiện tượng tự nhiên cố định." },
+        { q: "Trong túi có cả táo và cam.<br>Lấy ra một quả cam.", e: "🍎 🍊", a: "possible", ex: "Có cam nên có thể lấy được, nhưng cũng có thể lấy nhầm táo." },
+        { q: "Bạn tung một đồng xu.<br>Kết quả hiện mặt ngửa.", e: "<img src='dongtien.png' width='100'>", a: "possible", ex: "Đồng xu có 2 mặt nên việc ra mặt ngửa là có khả năng." },
+        { q: "Gieo một con xúc xắc.<br>Mặt xuất hiện là 6 chấm.", e: "🎲", a: "possible", ex: "Xúc xắc có 6 mặt, ra mặt 6 là một khả năng." },
+        { q: "Chiều nay trời sẽ mưa.", e: "☁️🌧️", a: "possible", ex: "Thời tiết có thể thay đổi, không chắc chắn 100%." },
+        { q: "Trong hộp có bi đỏ và vàng.<br>Lấy ra một viên bi đỏ.", e: "🔴 🟡", a: "possible", ex: "Có bi đỏ nên có thể lấy được." },
+        { q: "Trong túi có hai quả  đào.<br>Lấy ra một quả táo.", e: "🍒 🍒", a: "impossible", ex: "Không có táo thì không thể lấy ra được." },
+        { q: "Trong rổ toàn là xoài.<br>Lấy ra một quả dưa hấu.", e: "🥭 🥭", a: "impossible", ex: "Rổ không có dưa hấu thì không thể lấy ra." },
+        { q: "Cá mập đang bơi tung tăng<br>trên bầu trời.", e: "🦈☁️", a: "impossible", ex: "Cá mập không thể bay." },
+        { q: "Một năm có 15 tháng.", e: "🗓️", a: "impossible", ex: "Một năm chỉ có 12 tháng." },
+        { q: "Con kiến to hơn con voi.", e: "🐜 🐘", a: "impossible", ex: "Kiến không thể to hơn voi." },
+        { q: "Lấy bi từ hộp kín.<br>(Không rõ bên trong có gì)", e: "📦❓", a: "uncertain", ex: "Không biết bên trong có gì nên không chắc chắn." },
+        { q: "Gặp một người lạ trên đường.<br>Người đó thích màu tím.", e: "👤❓", a: "uncertain", ex: "Sở thích là điều chúng ta không biết chắc được." },
+        { q: "Ngày mai bạn gặp lại bạn cũ.", e: "🤝", a: "uncertain", ex: "Điều này có thể xảy ra nhưng không chắc chắn." },
+        { q: "Có 5 thẻ từ 1 đến 5.<br> Rút được thẻ số 3.", e: "🃏", a: "uncertain", ex: "Chưa lật thẻ nên không thể chắc chắn." },
+        { q: "Con mèo hàng xóm đang ngủ.", e: "🐱💤", a: "uncertain", ex: "Chúng ta không nhìn thấy nên không chắc chắn." }
+    ];
+
+    const labels = { 'certain': 'Chắc chắn', 'possible': 'Có thể', 'impossible': 'Không thể', 'uncertain': 'Không chắc chắn' };
+    let quizQuestions = []; 
+    let currentIndex = 0; 
+    let score = 0;
+
+    // HÀM TRỘN ĐỀ
+    function prepareData() {
+        let shuffled = [...allQuestions];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        quizQuestions = shuffled.slice(0, 10); // Lấy 10 câu ngẫu nhiên
+    }
+
+    function showQuestion() {
+        // Dừng mọi âm thanh cũ nếu đang kêu
+        document.querySelectorAll('audio').forEach(audio => {
+            audio.pause();
+            audio.currentTime = 0;
+        });
+
+        const q = quizQuestions[currentIndex];
+        document.getElementById('current-pos').innerText = currentIndex + 1;
+        document.getElementById('question-text').innerHTML = q.q;
+        document.getElementById('emoji-display').innerHTML = q.e;
+        document.getElementById('feedback-text').innerText = "";
+        document.getElementById('explanation-text').innerHTML = "";
+        
+        // Mở khóa nút
+        document.querySelectorAll('.options button').forEach(btn => btn.style.pointerEvents = 'auto');
+    }
+
+    function handleAnswer(choice) {
+        const q = quizQuestions[currentIndex];
+        const sCorrect = document.getElementById('sound-correct');
+        const sVotay = document.getElementById('sound-votay');
+        const sWrong = document.getElementById('sound-wrong');
+        const sHieuung = document.getElementById('sound-hieuung');
+
+        document.querySelectorAll('.options button').forEach(btn => btn.style.pointerEvents = 'none');
+
+        if (choice === q.a) {
+            score++;
+            document.getElementById('feedback-text').innerText = "CHÍNH XÁC! 🎉";
+            document.getElementById('feedback-text').style.color = "#27ae60";
+            if(sCorrect) sCorrect.play().catch(()=>{});
+            if(sVotay) sVotay.play().catch(()=>{});
+        } else {
+            document.getElementById('feedback-text').innerText = `SAI RỒI! (Đáp án: ${labels[q.a]}) ❌`;
+            document.getElementById('feedback-text').style.color = "#e74c3c";
+            if(sWrong) sWrong.play().catch(()=>{});
+            if(sHieuung) sHieuung.play().catch(()=>{});
+        }
+
+        document.getElementById('explanation-text').innerHTML = `<b>Giải thích:</b> ${q.ex}`;
+
+        setTimeout(() => {
+            currentIndex++;
+            if (currentIndex < quizQuestions.length) {
+                showQuestion();
+            } else {
+                showFinalResult();
+            }
+        }, 5000);
+    }
+
+    function showFinalResult() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('score-display').innerText = `${score} / 10`;
+    }
+
+    // HÀM RESET GAME (Nút "Chơi lại")
+    function resetGame() {
+        currentIndex = 0;
+        score = 0;
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        
+        prepareData(); // Quan trọng: Phải trộn lại đề ở đây
+        showQuestion(); // Hiển thị câu đầu tiên của đề mới
+    }
+
+    // Khởi chạy lần đầu khi mở file
+    prepareData();
+    showQuestion();
+</script>
